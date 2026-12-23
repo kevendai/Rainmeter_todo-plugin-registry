@@ -108,7 +108,6 @@ internal static partial class TodoApp
         public int AbstractBatchSize = 3;
         public int ImportCount = 5;
         public int CacheDays = 14;
-        public bool RssEnabled;
     }
 
     // 一次快照请求的结果。`Found=false`（服务器明确回答"没有"）与 `Failed=true`（请求失败）
@@ -175,7 +174,6 @@ internal static partial class TodoApp
         {
             Dictionary<string, object> root = JsonUtil.ReadDpapiJson(PaperSyncSecret);
             Dictionary<string, object> scoring = JsonUtil.Object(JsonUtil.Get(root, "Scoring"));
-            Dictionary<string, object> rss = JsonUtil.Object(JsonUtil.Get(root, "Rss"));
             // 2.0.0 起这份文件**只**放论文业务配置：AI / 翻译 / 文件服务器三家的凭据都不再属于 arxiv
             // （规格 §九：arxiv 只允许持有论文业务配置 + PaperBundle + Provider 绑定引用）。旧文件里
             // 的 DeepSeek / FileServer 段读到时直接忽略 —— §9.2 说的是"复制，不删除"，不是"继续用"。
@@ -190,7 +188,6 @@ internal static partial class TodoApp
             settings.AbstractBatchSize = Clamp(JsonUtil.Int(scoring, "AbstractBatchSize", settings.AbstractBatchSize), 1, 20);
             settings.ImportCount = Clamp(JsonUtil.Int(scoring, "ImportCount", settings.ImportCount), 1, 20);
             settings.CacheDays = Clamp(JsonUtil.Int(scoring, "CacheDays", settings.CacheDays), 1, 90);
-            settings.RssEnabled = JsonUtil.Bool(rss, "Enabled", false);
         }
         catch (Exception ex) { paperSettingsLoadError = "论文设置无法解密或已损坏：" + SafeStatusMessage(ex.Message); }
         return settings;
@@ -213,11 +210,6 @@ internal static partial class TodoApp
                 {"AbstractBatchSize", Clamp(settings.AbstractBatchSize, 1, 20)},
                 {"ImportCount", Clamp(settings.ImportCount, 1, 20)},
                 {"CacheDays", Clamp(settings.CacheDays, 1, 90)}
-            }},
-            {"Rss", new Dictionary<string, object> {
-                {"Enabled", settings.RssEnabled},
-                {"Address", PaperRssAddress},
-                {"Port", PaperRssPort}
             }}
         };
         JsonUtil.WriteDpapiJson(PaperSyncSecret, root);

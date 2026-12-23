@@ -14,14 +14,14 @@ internal static partial class TodoApp
     private static string StatePath { get { return Path.Combine(PluginDataDir,"rss-tasks.json"); } }
     private static string IncludePath { get { return Path.Combine(ResourceDir,"Generated.inc"); } }
     private static string PaperCache { get { return Path.Combine(PluginDataDir,"cache"); } }
-    // 2.1 起这份文件**只**放论文业务配置（Enabled / TranslateEnabled / Scoring / Rss）。它曾经还装着
+    // 2.1 起这份文件**只**放论文业务配置（Enabled / TranslateEnabled / Scoring）。它曾经还装着
     // DeepSeek Key 与文件服务器口令 —— 那两个已按 §9.2「复制不删除」搬到 ai-deepseek /
     // paper-snapshot-sync，arxiv 不再持有；旧文件里的同名段读到时直接忽略（不报错、不采用）。
     private static string PaperSyncSecret { get { return Path.Combine(PluginDataDir,"runtime-paper.secret"); } }
     // TodoUpdateService is shared with the host for translation helpers; this
     // plugin never launches the host updater.
     private static string UpdaterExecutable { get { return ""; } }
-    private static readonly string AppVersion="2.0.8";
+    private static readonly string AppVersion="2.0.9";
     private static Dictionary<string,object> PluginState;
     private sealed class EditorResult { public string Title,Target,Note,Available,Due;public List<string> Labels; }
     private delegate void LockedStateAction(Dictionary<string,object> state,ref bool refresh);
@@ -30,13 +30,11 @@ internal static partial class TodoApp
     {
         Console.InputEncoding=Encoding.UTF8;Console.OutputEncoding=Encoding.UTF8;
         PluginDataDir=Environment.GetEnvironmentVariable("RW_PLUGIN_DATA_DIR");if(String.IsNullOrWhiteSpace(PluginDataDir))PluginDataDir=Path.Combine(Path.GetTempPath(),"RainmeterArxivPluginData");Directory.CreateDirectory(PluginDataDir);Directory.CreateDirectory(PaperCache);
-        if(args.Length>0&&args[0]=="PaperRssSelfTest")return RunPaperRssSelfTests();
         // 论文链路的共享逻辑（TodoPaperService，本体与插件同源）此前没有入口跑到，这里补上，
         // 覆盖致命错误快速失败与真实错误文案。
         if(args.Length>0&&args[0]=="PaperServiceSelfTest")return RunPaperSelfTests();
         // 消费者侧（arxiv 自己）的自检：服务解析、attention 流程、旧凭据段不再进入业务配置。
         if(args.Length>0&&args[0]=="PaperConsumerSelfTest")return RunPaperConsumerSelfTests();
-        if(args.Length>0&&args[0]=="PaperRssServer"){ResourceDir=PluginDataDir;return RunPaperRssServer();}
         string requestId="";
         try
         {
@@ -90,7 +88,7 @@ internal static partial class TodoApp
                 drafts.Add(new Dictionary<string,object>{{"external_id",external},{"title",S(task,"title")},{"target",S(task,"target")},{"note",S(task,"note")},{"labels",Labels(task).Cast<object>().ToList()},{"available_from",JsonUtil.Get(task,"available_from")},{"due_at",JsonUtil.Get(task,"due_at")},{"policy",new Dictionary<string,object>{{"daily_rollover","auto_complete"},{"daily_boundary","06:00"},{"rollover_label","自动归档"},{"manual_complete_label","已读"},{"restore_resets_age",true}}}});
             }
             JsonUtil.SaveAtomic(stateFile,new Dictionary<string,object>{{"last_sync_date",date},{"updated_at",DateTimeOffset.Now.ToString("o")}});
-            JsonUtil.SaveAtomic(StatePath,PluginState);if(settings.RssEnabled)EnsurePaperRssServer(false);
+            JsonUtil.SaveAtomic(StatePath,PluginState);
             string summary=JsonUtil.String(Meta(PluginState),"status","");if(summary=="")summary=sync.Summary==""?"论文同步完成":sync.Summary;
             return Emit(requestId,true,new Dictionary<string,object>{{"tasks",drafts.Cast<object>().ToList()},{"summary",summary}},null);
         }
@@ -124,10 +122,10 @@ internal static partial class TodoApp
     private static Dictionary<string,object> BuildPaperSettings(Dictionary<string,object> config,Dictionary<string,object> secret)
     {
         Dictionary<string,object> root=JsonUtil.Object(JsonUtil.Get(secret,"paper_settings"));if(root.Count==0)root=new Dictionary<string,object>{{"Version",2}};
-        Dictionary<string,object> scoring=JsonUtil.Object(JsonUtil.Get(root,"Scoring")),rss=JsonUtil.Object(JsonUtil.Get(root,"Rss"));root["Scoring"]=scoring;root["Rss"]=rss;root.Remove("DeepSeek");root.Remove("FileServer");root["Version"]=3;
+        Dictionary<string,object> scoring=JsonUtil.Object(JsonUtil.Get(root,"Scoring"));root["Scoring"]=scoring;root.Remove("Rss");root.Remove("DeepSeek");root.Remove("FileServer");root["Version"]=3;
         Copy(config,"enabled",root,"Enabled");
         Copy(config,"translate_enabled",root,"TranslateEnabled");
-        Copy(config,"categories",scoring,"Categories");Copy(config,"exclude_categories",scoring,"ExcludeCategories");Copy(config,"title_prompt",scoring,"TitlePrompt");Copy(config,"abstract_prompt",scoring,"AbstractPrompt");Copy(config,"title_threshold",scoring,"TitleThreshold");Copy(config,"title_batch_size",scoring,"TitleBatchSize");Copy(config,"abstract_batch_size",scoring,"AbstractBatchSize");Copy(config,"import_count",scoring,"ImportCount");Copy(config,"cache_days",scoring,"CacheDays");Copy(config,"rss_enabled",rss,"Enabled");rss["Address"]="127.0.0.1";rss["Port"]=18158;return root;
+        Copy(config,"categories",scoring,"Categories");Copy(config,"exclude_categories",scoring,"ExcludeCategories");Copy(config,"title_prompt",scoring,"TitlePrompt");Copy(config,"abstract_prompt",scoring,"AbstractPrompt");Copy(config,"title_threshold",scoring,"TitleThreshold");Copy(config,"title_batch_size",scoring,"TitleBatchSize");Copy(config,"abstract_batch_size",scoring,"AbstractBatchSize");Copy(config,"import_count",scoring,"ImportCount");Copy(config,"cache_days",scoring,"CacheDays");return root;
     }
     private static void Copy(Dictionary<string,object> source,string from,Dictionary<string,object> target,string to){object value=JsonUtil.Get(source,from);if(value!=null)target[to]=value;}
 

@@ -112,13 +112,6 @@
       "x-service": "translation_provider@1",
       "x-section": "Provider",
       "x-order": 23
-    },
-    "rss_enabled": {
-      "type": "boolean",
-      "title": "启用本地论文 RSS",
-      "default": false,
-      "x-section": "RSS",
-      "x-order": 30
     }
   }
 }

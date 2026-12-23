@@ -6,7 +6,6 @@
     <Compile Include="PaperBundle.cs"><Link>PaperBundle.cs</Link></Compile>
     <Compile Include="ServiceClient.cs"><Link>ServiceClient.cs</Link></Compile>
     <Compile Include="TodoPaperService.cs"><Link>TodoPaperService.cs</Link></Compile>
-    <Compile Include="TodoPaperRssService.cs"><Link>TodoPaperRssService.cs</Link></Compile>
     <Compile Include="ArxivPluginApp.cs"/>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
